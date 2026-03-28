@@ -9,6 +9,7 @@ from homeassistant.components.weather import (
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
     CONF_NAME,
+    UnitOfLength,
     UnitOfPressure,
     UnitOfSpeed,
     UnitOfTemperature,
@@ -26,23 +27,23 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Set up DMI weather entity."""
     coordinator: DMIWeatherCoordinator = hass.data[DOMAIN][entry.entry_id]
     async_add_entities([DMIWeatherEntity(coordinator, entry)], True)
 
 
 class DMIWeatherEntity(CoordinatorEntity, WeatherEntity):
-    """Representation of DMI weather."""
+    """DMI weather entity backed by the HARMONIE model."""
 
     _attr_has_entity_name = True
     _attr_name = None
     _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
     _attr_native_pressure_unit = UnitOfPressure.HPA
     _attr_native_wind_speed_unit = UnitOfSpeed.METERS_PER_SECOND
+    _attr_native_visibility_unit = UnitOfLength.KILOMETERS
     _attr_supported_features = (
         WeatherEntityFeature.FORECAST_HOURLY | WeatherEntityFeature.FORECAST_DAILY
     )
-    _attr_attribution = "Data provided by DMI (Danmarks Meteorologiske Institut)"
+    _attr_attribution = "Weather data by DMI (Danmarks Meteorologiske Institut) — HARMONIE model"
 
     def __init__(self, coordinator: DMIWeatherCoordinator, entry: ConfigEntry) -> None:
         super().__init__(coordinator)
@@ -52,7 +53,7 @@ class DMIWeatherEntity(CoordinatorEntity, WeatherEntity):
             "identifiers": {(DOMAIN, entry.entry_id)},
             "name": entry.data.get(CONF_NAME, "DMI Weather"),
             "manufacturer": "DMI",
-            "model": "Open Data API",
+            "model": "HARMONIE Open Data",
             "entry_type": "service",
         }
 
@@ -61,55 +62,48 @@ class DMIWeatherEntity(CoordinatorEntity, WeatherEntity):
         return self._entry.data.get(CONF_NAME, "DMI Weather")
 
     @property
-    def _current(self) -> dict:
+    def _cur(self) -> dict:
         return self.coordinator.data.get("current", {})
 
     @property
     def condition(self) -> str | None:
-        return self._current.get("condition")
+        return self._cur.get("condition")
 
     @property
     def native_temperature(self) -> float | None:
-        return self._current.get("temperature")
-
-    @property
-    def native_apparent_temperature(self) -> float | None:
-        return self._current.get("dew_point")
+        return self._cur.get("temperature")
 
     @property
     def humidity(self) -> float | None:
-        return self._current.get("humidity")
+        return self._cur.get("humidity")
 
     @property
     def native_pressure(self) -> float | None:
-        return self._current.get("pressure")
+        return self._cur.get("pressure")
 
     @property
     def native_wind_speed(self) -> float | None:
-        return self._current.get("wind_speed")
+        return self._cur.get("wind_speed")
 
     @property
     def wind_bearing(self) -> float | None:
-        return self._current.get("wind_direction")
+        return self._cur.get("wind_direction")
 
     @property
     def native_wind_gust_speed(self) -> float | None:
-        return self._current.get("wind_gust")
+        return self._cur.get("wind_gust")
 
     @property
     def native_precipitation(self) -> float | None:
-        return self._current.get("precipitation")
+        return self._cur.get("precipitation")
 
     @property
     def cloud_coverage(self) -> float | None:
-        return self._current.get("cloud_cover")
+        return self._cur.get("cloud_cover")
 
     @property
     def native_visibility(self) -> float | None:
-        vis = self._current.get("visibility")
-        if vis is not None:
-            return round(vis / 1000, 2)  # m → km
-        return None
+        return self._cur.get("visibility")  # already in km
 
     async def async_forecast_hourly(self) -> list[Forecast] | None:
         hourly = self.coordinator.data.get("forecast_hourly", [])
@@ -122,9 +116,9 @@ class DMIWeatherEntity(CoordinatorEntity, WeatherEntity):
                 native_temperature=h.get("temperature"),
                 native_precipitation=h.get("precipitation"),
                 native_wind_speed=h.get("wind_speed"),
-                wind_bearing=h.get("wind_bearing"),
+                wind_bearing=h.get("wind_direction"),
                 humidity=h.get("humidity"),
-                cloud_coverage=h.get("cloud_coverage"),
+                cloud_coverage=h.get("cloud_cover"),
             )
             for h in hourly
         ]
@@ -141,7 +135,7 @@ class DMIWeatherEntity(CoordinatorEntity, WeatherEntity):
                 native_templow=d.get("templow"),
                 native_precipitation=d.get("precipitation"),
                 native_wind_speed=d.get("wind_speed"),
-                wind_bearing=d.get("wind_bearing"),
+                wind_bearing=d.get("wind_direction"),
                 humidity=d.get("humidity"),
             )
             for d in daily
@@ -149,10 +143,9 @@ class DMIWeatherEntity(CoordinatorEntity, WeatherEntity):
 
     @property
     def extra_state_attributes(self) -> dict:
-        station = self.coordinator.data.get("station", {})
+        loc = self.coordinator.data.get("location", {})
         return {
-            "station_id": station.get("id"),
-            "station_name": station.get("name"),
-            "station_latitude": station.get("lat"),
-            "station_longitude": station.get("lon"),
+            "latitude": loc.get("latitude"),
+            "longitude": loc.get("longitude"),
+            "data_source": "DMI HARMONIE model",
         }

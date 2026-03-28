@@ -15,7 +15,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .const import DOMAIN, SENSOR_DESCRIPTIONS
 from .coordinator import DMIWeatherCoordinator
 
-DEVICE_CLASS_MAP = {
+_DEVICE_CLASS = {
     "temperature": SensorDeviceClass.TEMPERATURE,
     "humidity": SensorDeviceClass.HUMIDITY,
     "atmospheric_pressure": SensorDeviceClass.ATMOSPHERIC_PRESSURE,
@@ -25,10 +25,8 @@ DEVICE_CLASS_MAP = {
     "precipitation": SensorDeviceClass.PRECIPITATION,
 }
 
-STATE_CLASS_MAP = {
+_STATE_CLASS = {
     "measurement": SensorStateClass.MEASUREMENT,
-    "total": SensorStateClass.TOTAL,
-    "total_increasing": SensorStateClass.TOTAL_INCREASING,
 }
 
 
@@ -37,20 +35,18 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Set up DMI sensor entities."""
     coordinator: DMIWeatherCoordinator = hass.data[DOMAIN][entry.entry_id]
-    entities = [
-        DMISensorEntity(coordinator, entry, *desc)
-        for desc in SENSOR_DESCRIPTIONS
-    ]
-    async_add_entities(entities, True)
+    async_add_entities(
+        [DMISensorEntity(coordinator, entry, *desc) for desc in SENSOR_DESCRIPTIONS],
+        True,
+    )
 
 
 class DMISensorEntity(CoordinatorEntity, SensorEntity):
-    """A single DMI weather observation sensor."""
+    """A single DMI weather sensor sourced from the HARMONIE model."""
 
     _attr_has_entity_name = True
-    _attr_attribution = "Data provided by DMI (Danmarks Meteorologiske Institut)"
+    _attr_attribution = "Weather data by DMI (Danmarks Meteorologiske Institut) — HARMONIE model"
 
     def __init__(
         self,
@@ -68,24 +64,17 @@ class DMISensorEntity(CoordinatorEntity, SensorEntity):
         self._attr_unique_id = f"{entry.entry_id}_{key}"
         self._attr_name = name
         self._attr_native_unit_of_measurement = unit
-        self._attr_device_class = DEVICE_CLASS_MAP.get(device_class) if device_class else None
-        self._attr_state_class = STATE_CLASS_MAP.get(state_class) if state_class else None
+        self._attr_device_class = _DEVICE_CLASS.get(device_class) if device_class else None
+        self._attr_state_class = _STATE_CLASS.get(state_class) if state_class else None
         self._attr_icon = icon
         self._attr_device_info = {
             "identifiers": {(DOMAIN, entry.entry_id)},
             "name": entry.data.get(CONF_NAME, "DMI Weather"),
             "manufacturer": "DMI",
-            "model": "Open Data API",
+            "model": "HARMONIE Open Data",
             "entry_type": "service",
         }
 
     @property
     def native_value(self):
-        current = self.coordinator.data.get("current", {})
-        station = self.coordinator.data.get("station", {})
-
-        if self._key == "station_id":
-            return station.get("id")
-        if self._key == "station_name":
-            return station.get("name")
-        return current.get(self._key)
+        return self.coordinator.data.get("current", {}).get(self._key)

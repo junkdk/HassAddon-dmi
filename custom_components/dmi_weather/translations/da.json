@@ -3,23 +3,37 @@
     "step": {
       "user": {
         "title": "Opsæt DMI Vejr",
-        "description": "Konfigurer din DMI vejrdatakilde. Lad Station ID være tomt for automatisk at bruge den nærmeste station.",
+        "description": "Hvordan vil du angive din placering?",
+        "data": {
+          "location_type": "Lokationsmetode"
+        }
+      },
+      "postal": {
+        "title": "Indtast postnummer",
+        "description": "Indtast et dansk postnummer — f.eks. **2100** for København Ø eller **8000** for Aarhus C. Koordinaterne hentes automatisk fra DAWA.",
+        "data": {
+          "postal_code": "Postnummer",
+          "name": "Navn (lad tomt for at bruge bynavn)",
+          "scan_interval": "Opdateringsinterval (minutter)"
+        },
+        "data_description": {
+          "scan_interval": "Hvor ofte der hentes nye data. HARMONIE-modellen opdateres ca. hver 3. time, så 10 minutter er et godt valg."
+        }
+      },
+      "coords": {
+        "title": "Indtast koordinater",
+        "description": "Indtast den præcise bredde- og længdegrad for din placering.",
         "data": {
           "name": "Navn",
           "latitude": "Breddegrad",
           "longitude": "Længdegrad",
-          "station_id": "Station ID (valgfrit)",
           "scan_interval": "Opdateringsinterval (minutter)"
-        },
-        "data_description": {
-          "station_id": "Valgfrit: Angiv manuelt et DMI stations-ID (f.eks. 06180 for København). Lad feltet stå tomt for automatisk nærmeste station.",
-          "scan_interval": "Hvor ofte der hentes nye data fra DMI. Minimum 5 minutter."
         }
       }
     },
     "error": {
-      "invalid_station": "Det angivne station ID blev ikke fundet eller er ikke aktivt. Prøv at lade feltet stå tomt for automatisk valg.",
-      "cannot_connect": "Kan ikke oprette forbindelse til DMI API. Kontroller din internetforbindelse og prøv igen."
+      "invalid_postal_code": "Postnummeret blev ikke fundet. Kontroller at det er et gyldigt dansk postnummer (4 cifre).",
+      "cannot_connect": "Kan ikke oprette forbindelse til DMI API. Tjek din internetforbindelse og prøv igen."
     },
     "abort": {
       "already_configured": "Denne placering er allerede konfigureret."
@@ -30,8 +44,7 @@
       "init": {
         "title": "DMI Vejr Indstillinger",
         "data": {
-          "scan_interval": "Opdateringsinterval (minutter)",
-          "station_id": "Station ID (lad tomt for automatisk)"
+          "scan_interval": "Opdateringsinterval (minutter)"
         }
       }
     }

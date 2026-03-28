@@ -3,19 +3,34 @@
     "step": {
       "user": {
         "title": "Set up DMI Weather",
-        "description": "Configure your DMI weather data source. Leave Station ID blank to automatically use the nearest station.",
+        "description": "How do you want to specify your location?",
+        "data": {
+          "location_type": "Location input method"
+        }
+      },
+      "postal": {
+        "title": "Enter postal code",
+        "description": "Enter a Danish postal code (postnummer) to get the weather for that area.",
+        "data": {
+          "postal_code": "Postal code (postnummer)",
+          "name": "Name (optional)",
+          "scan_interval": "Update interval (minutes)"
+        }
+      },
+      "coords": {
+        "title": "Enter coordinates",
+        "description": "Enter the latitude and longitude for the location you want weather for.",
         "data": {
           "name": "Name",
           "latitude": "Latitude",
           "longitude": "Longitude",
-          "station_id": "Station ID (optional)",
           "scan_interval": "Update interval (minutes)"
         }
       }
     },
     "error": {
-      "invalid_station": "The station ID you entered was not found or is not active. Leave blank for automatic selection.",
-      "cannot_connect": "Unable to connect to DMI API. Please check your internet connection."
+      "invalid_postal_code": "Could not find this postal code. Please check the number and try again.",
+      "cannot_connect": "Unable to connect to DMI API. Check your internet connection."
     },
     "abort": {
       "already_configured": "This location is already configured."
@@ -26,8 +41,7 @@
       "init": {
         "title": "DMI Weather Options",
         "data": {
-          "scan_interval": "Update interval (minutes)",
-          "station_id": "Station ID (leave blank for automatic)"
+          "scan_interval": "Update interval (minutes)"
         }
       }
     }
