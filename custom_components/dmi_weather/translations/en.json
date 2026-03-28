@@ -1,0 +1,39 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Set up DMI Weather",
+        "description": "Configure your DMI weather data source. Leave Station ID blank to automatically use the nearest station to your coordinates.",
+        "data": {
+          "name": "Name",
+          "latitude": "Latitude",
+          "longitude": "Longitude",
+          "station_id": "Station ID (optional)",
+          "scan_interval": "Update interval (minutes)"
+        },
+        "data_description": {
+          "station_id": "Optional: Manually specify a DMI station ID (e.g. 06180 for Copenhagen). Leave blank for automatic nearest station.",
+          "scan_interval": "How often to fetch new data from DMI. Minimum 5 minutes."
+        }
+      }
+    },
+    "error": {
+      "invalid_station": "The station ID you entered was not found or is not active. Try leaving it blank for automatic selection.",
+      "cannot_connect": "Unable to connect to the DMI API. Please check your internet connection and try again."
+    },
+    "abort": {
+      "already_configured": "This location is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "DMI Weather Options",
+        "data": {
+          "scan_interval": "Update interval (minutes)",
+          "station_id": "Station ID (leave blank for automatic)"
+        }
+      }
+    }
+  }
+}

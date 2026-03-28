@@ -1,0 +1,35 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Set up DMI Weather",
+        "description": "Configure your DMI weather data source. Leave Station ID blank to automatically use the nearest station.",
+        "data": {
+          "name": "Name",
+          "latitude": "Latitude",
+          "longitude": "Longitude",
+          "station_id": "Station ID (optional)",
+          "scan_interval": "Update interval (minutes)"
+        }
+      }
+    },
+    "error": {
+      "invalid_station": "The station ID you entered was not found or is not active. Leave blank for automatic selection.",
+      "cannot_connect": "Unable to connect to DMI API. Please check your internet connection."
+    },
+    "abort": {
+      "already_configured": "This location is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "DMI Weather Options",
+        "data": {
+          "scan_interval": "Update interval (minutes)",
+          "station_id": "Station ID (leave blank for automatic)"
+        }
+      }
+    }
+  }
+}

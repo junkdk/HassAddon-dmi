@@ -1,0 +1,39 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Opsæt DMI Vejr",
+        "description": "Konfigurer din DMI vejrdatakilde. Lad Station ID være tomt for automatisk at bruge den nærmeste station.",
+        "data": {
+          "name": "Navn",
+          "latitude": "Breddegrad",
+          "longitude": "Længdegrad",
+          "station_id": "Station ID (valgfrit)",
+          "scan_interval": "Opdateringsinterval (minutter)"
+        },
+        "data_description": {
+          "station_id": "Valgfrit: Angiv manuelt et DMI stations-ID (f.eks. 06180 for København). Lad feltet stå tomt for automatisk nærmeste station.",
+          "scan_interval": "Hvor ofte der hentes nye data fra DMI. Minimum 5 minutter."
+        }
+      }
+    },
+    "error": {
+      "invalid_station": "Det angivne station ID blev ikke fundet eller er ikke aktivt. Prøv at lade feltet stå tomt for automatisk valg.",
+      "cannot_connect": "Kan ikke oprette forbindelse til DMI API. Kontroller din internetforbindelse og prøv igen."
+    },
+    "abort": {
+      "already_configured": "Denne placering er allerede konfigureret."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "DMI Vejr Indstillinger",
+        "data": {
+          "scan_interval": "Opdateringsinterval (minutter)",
+          "station_id": "Station ID (lad tomt for automatisk)"
+        }
+      }
+    }
+  }
+}
