@@ -115,14 +115,15 @@ class DMIWeatherCoordinator(DataUpdateCoordinator):
                     return val.get("values", [])
             return []
 
-        temps_k   = get_series("temperature")
+        temps_k   = get_series("temperature-2m")
+        dew_k     = get_series("dew-point-temperature-2m")
         winds     = get_series("wind-speed-10m")
-        wind_dirs = get_series("wind-dir")
-        humids    = get_series("relative-humidity")
-        precips   = get_series("total-precipitation")   # mm (accumulated per step)
-        pressures = get_series("mean-sea-level-pressure")  # Pa
-        clouds    = get_series("cloud-fraction")          # 0–1
-        gusts     = get_series("wind-speed-of-gust")
+        wind_dirs = get_series("wind-dir-10m")
+        humids    = get_series("relative-humidity-2m")
+        precips   = get_series("total-precipitation")     # mm accumulated
+        pressures = get_series("pressure-sealevel")       # Pa
+        clouds    = get_series("fraction-of-cloud-cover") # 0–1
+        gusts     = get_series("gust-wind-speed-10m")
         visib     = get_series("visibility")              # m
 
         def v(lst: list, i: int):
@@ -148,6 +149,7 @@ class DMIWeatherCoordinator(DataUpdateCoordinator):
             hourly.append({
                 "datetime":       t,
                 "temperature":    temp_c,
+                "dew_point":      k_to_c(v(dew_k, i)),
                 "wind_speed":     round(v(winds, i), 1)     if v(winds, i)     is not None else None,
                 "wind_direction": round(v(wind_dirs, i), 0) if v(wind_dirs, i) is not None else None,
                 "wind_gust":      round(v(gusts, i), 1)     if v(gusts, i)     is not None else None,

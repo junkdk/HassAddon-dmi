@@ -1,0 +1,21 @@
+{
+  "permissions": {
+    "allow": [
+      "WebSearch",
+      "WebFetch(domain:www.dmi.dk)",
+      "WebFetch(domain:opendatadocs.dmi.govcloud.dk)",
+      "WebFetch(domain:github.com)",
+      "Bash(git init:*)",
+      "Bash(git remote:*)",
+      "Bash(mkdir -p custom_components/dmi_weather/translations)",
+      "WebFetch(domain:opendataapi.dmi.dk)",
+      "WebFetch(domain:confluence.govcloud.dk)",
+      "WebFetch(domain:dmigw.govcloud.dk)",
+      "WebFetch(domain:open-meteo.com)",
+      "Bash(git add:*)",
+      "Bash(python -c \":*)",
+      "Bash(python -m py_compile custom_components/dmi_weather/const.py)",
+      "Bash(python -m py_compile custom_components/dmi_weather/coordinator.py)"
+    ]
+  }
+}

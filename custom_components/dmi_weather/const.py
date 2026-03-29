@@ -25,22 +25,24 @@ DEFAULT_SCAN_INTERVAL = 10  # minutes
 MIN_SCAN_INTERVAL = 5
 MAX_SCAN_INTERVAL = 60
 
-# HARMONIE forecast parameter names (surface fields)
+# HARMONIE forecast parameter names (verified against harmonie_dini_sf collection)
 HARMONIE_PARAMS = [
     "temperature-2m",
+    "dew-point-temperature-2m",
     "wind-speed-10m",
     "wind-dir-10m",
     "relative-humidity-2m",
     "total-precipitation",
-    "mean-sea-level-pressure",
-    "cloud-fraction",
-    "wind-speed-of-gust",
+    "pressure-sealevel",
+    "fraction-of-cloud-cover",
+    "gust-wind-speed-10m",
     "visibility",
 ]
 
 # Sensor definitions: (key, name, unit, device_class, state_class, icon)
 SENSOR_DESCRIPTIONS = [
     ("temperature", "Temperature", "°C", "temperature", "measurement", "mdi:thermometer"),
+    ("dew_point", "Dew Point", "°C", "temperature", "measurement", "mdi:thermometer-water"),
     ("humidity", "Humidity", "%", "humidity", "measurement", "mdi:water-percent"),
     ("pressure", "Pressure", "hPa", "atmospheric_pressure", "measurement", "mdi:gauge"),
     ("wind_speed", "Wind Speed", "m/s", "wind_speed", "measurement", "mdi:weather-windy"),
