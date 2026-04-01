@@ -1,8 +1,9 @@
 """Data coordinator for DMI Weather — location-based HARMONIE forecast."""
 from __future__ import annotations
 
+import asyncio
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 
 import aiohttp
 
@@ -16,6 +17,10 @@ from .const import (
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+# Retry on these transient HTTP status codes
+_TRANSIENT_ERRORS = {429, 502, 503, 504}
+_RETRY_DELAYS = [10, 30, 60]  # seconds between attempts
 
 
 def _cloud_to_condition(cloud_pct: float | None, precip_mm: float | None, temp_c: float | None, vis_m: float | None) -> str:
@@ -81,14 +86,40 @@ class DMIWeatherCoordinator(DataUpdateCoordinator):
     async def _async_update_data(self) -> dict:
         try:
             session = await self._get_session()
-            raw = await self._fetch_harmonie(session)
+            raw = await self._fetch_with_retry(session)
             return self._parse(raw)
-        except aiohttp.ClientError as err:
-            raise UpdateFailed(f"DMI API request failed: {err}") from err
-        except UpdateFailed:
+        except UpdateFailed as err:
+            if self.data:
+                _LOGGER.warning("DMI API unavailable (%s) — using cached data", err)
+                return self.data
             raise
         except Exception as err:
+            if self.data:
+                _LOGGER.warning("DMI update failed (%s) — using cached data", err)
+                return self.data
             raise UpdateFailed(f"DMI data processing failed: {err}") from err
+
+    async def _fetch_with_retry(self, session: aiohttp.ClientSession) -> dict:
+        """Fetch HARMONIE data, retrying on transient server errors."""
+        last_err: Exception | None = None
+
+        for attempt, delay in enumerate([0] + _RETRY_DELAYS):
+            if delay:
+                _LOGGER.debug("DMI retry %d/%d in %ds", attempt, len(_RETRY_DELAYS), delay)
+                await asyncio.sleep(delay)
+            try:
+                return await self._fetch_harmonie(session)
+            except UpdateFailed as err:
+                # Only retry on transient errors
+                status = getattr(err, "_status", None)
+                if status not in _TRANSIENT_ERRORS:
+                    raise
+                last_err = err
+                _LOGGER.debug("DMI HTTP %s — will retry", status)
+            except (aiohttp.ClientError, asyncio.TimeoutError) as err:
+                last_err = err
+
+        raise UpdateFailed(f"DMI HARMONIE unavailable after {len(_RETRY_DELAYS)+1} attempts: {last_err}")
 
     async def _fetch_harmonie(self, session: aiohttp.ClientSession) -> dict:
         params = {
@@ -98,10 +129,12 @@ class DMIWeatherCoordinator(DataUpdateCoordinator):
             "f": "CoverageJSON",
         }
         async with session.get(FORECAST_POSITION_ENDPOINT, params=params) as resp:
-            if resp.status != 200:
-                body = await resp.text()
-                raise UpdateFailed(f"DMI HARMONIE returned HTTP {resp.status}: {body[:200]}")
-            return await resp.json(content_type=None)
+            if resp.status == 200:
+                return await resp.json(content_type=None)
+            body = await resp.text()
+            err = UpdateFailed(f"DMI HARMONIE returned HTTP {resp.status}: {body[:200]}")
+            err._status = resp.status
+            raise err
 
     def _parse(self, data: dict) -> dict:
         axes = data["domain"]["axes"]
@@ -109,7 +142,6 @@ class DMIWeatherCoordinator(DataUpdateCoordinator):
         ranges: dict = data.get("ranges", {})
 
         def get_series(keyword: str) -> list:
-            """Find a range by partial key match and return its values list."""
             for key, val in ranges.items():
                 if keyword in key:
                     return val.get("values", [])
@@ -120,11 +152,11 @@ class DMIWeatherCoordinator(DataUpdateCoordinator):
         winds     = get_series("wind-speed-10m")
         wind_dirs = get_series("wind-dir-10m")
         humids    = get_series("relative-humidity-2m")
-        precips   = get_series("total-precipitation")     # mm accumulated
-        pressures = get_series("pressure-sealevel")       # Pa
-        clouds    = get_series("fraction-of-cloud-cover") # 0–1
+        precips   = get_series("total-precipitation")
+        pressures = get_series("pressure-sealevel")
+        clouds    = get_series("fraction-of-cloud-cover")
         gusts     = get_series("gust-wind-speed-10m")
-        visib     = get_series("visibility")              # m
+        visib     = get_series("visibility")
 
         def v(lst: list, i: int):
             return lst[i] if i < len(lst) else None
@@ -140,11 +172,10 @@ class DMIWeatherCoordinator(DataUpdateCoordinator):
 
         hourly = []
         for i, t in enumerate(times):
-            temp_c  = k_to_c(v(temps_k, i))
-            precip  = round(v(precips, i), 2) if v(precips, i) is not None else None
-            cloud   = round(v(clouds, i) * 100.0) if v(clouds, i) is not None else None
-            vis_m   = v(visib, i)
-            cond    = _cloud_to_condition(cloud, precip, temp_c, vis_m)
+            temp_c = k_to_c(v(temps_k, i))
+            precip = round(v(precips, i), 2) if v(precips, i) is not None else None
+            cloud  = round(v(clouds, i) * 100.0) if v(clouds, i) is not None else None
+            vis_m  = v(visib, i)
 
             hourly.append({
                 "datetime":       t,
@@ -158,35 +189,31 @@ class DMIWeatherCoordinator(DataUpdateCoordinator):
                 "pressure":       pa_to_hpa(v(pressures, i)),
                 "cloud_cover":    cloud,
                 "visibility":     m_to_km(vis_m),
-                "condition":      cond,
+                "condition":      _cloud_to_condition(cloud, precip, temp_c, vis_m),
             })
 
-        # Current = first (analysis) timestep
         current = dict(hourly[0]) if hourly else {}
 
-        # Aggregate to daily
         daily_map: dict[str, list] = {}
         for h in hourly:
-            day = h["datetime"][:10]
-            daily_map.setdefault(day, []).append(h)
+            daily_map.setdefault(h["datetime"][:10], []).append(h)
 
         daily = []
         for day, hours in sorted(daily_map.items()):
-            temps      = [h["temperature"]  for h in hours if h["temperature"]  is not None]
+            temps      = [h["temperature"] for h in hours if h["temperature"] is not None]
             precip_sum = sum(h["precipitation"] for h in hours if h["precipitation"] is not None)
-            winds_day  = [h["wind_speed"]    for h in hours if h["wind_speed"]    is not None]
-            humids_day = [h["humidity"]      for h in hours if h["humidity"]      is not None]
-            conditions = [h["condition"]     for h in hours]
+            winds_day  = [h["wind_speed"]   for h in hours if h["wind_speed"]   is not None]
+            humids_day = [h["humidity"]     for h in hours if h["humidity"]     is not None]
 
             daily.append({
-                "datetime":      f"{day}T12:00:00+00:00",
-                "condition":     _most_severe_condition(conditions),
-                "temperature":   max(temps)  if temps else None,
-                "templow":       min(temps)  if temps else None,
-                "precipitation": round(precip_sum, 1),
-                "wind_speed":    round(sum(winds_day) / len(winds_day), 1) if winds_day else None,
+                "datetime":       f"{day}T12:00:00+00:00",
+                "condition":      _most_severe_condition([h["condition"] for h in hours]),
+                "temperature":    max(temps)  if temps else None,
+                "templow":        min(temps)  if temps else None,
+                "precipitation":  round(precip_sum, 1),
+                "wind_speed":     round(sum(winds_day) / len(winds_day), 1) if winds_day else None,
                 "wind_direction": hours[len(hours) // 2].get("wind_direction"),
-                "humidity":      round(sum(humids_day) / len(humids_day)) if humids_day else None,
+                "humidity":       round(sum(humids_day) / len(humids_day)) if humids_day else None,
             })
 
         return {
@@ -195,7 +222,7 @@ class DMIWeatherCoordinator(DataUpdateCoordinator):
                 "latitude": self.latitude,
                 "longitude": self.longitude,
             },
-            "current":        current,
+            "current":         current,
             "forecast_hourly": hourly[:48],
             "forecast_daily":  daily[:7],
         }
